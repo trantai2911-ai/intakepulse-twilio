@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: intakepulse-twilio
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node server/twilio-server.mjs
+    healthCheckPath: /health

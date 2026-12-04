@@ -10,11 +10,30 @@ import path from 'node:path';
 import { attachWebSocket, computeAcceptKey } from './ws-lite.mjs';
 import { createCallSession, generateConversationRelayTwiml, handleRelayEvent } from '../src/conversation-agent.mjs';
 
-export function startIntakePulseServer({ port = Number(process.env.PORT || 8787), publicWsUrl } = {}) {
+export function startIntakePulseServer({
+  port = Number(process.env.PORT || 8787),
+  host = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1'),
+  publicWsUrl
+} = {}) {
   const tickets = new Map();
 
   const server = http.createServer((req, res) => {
     const url = new URL(req.url || '/', 'http://localhost');
+    if (req.method === 'GET' && url.pathname === '/') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          ok: true,
+          service: 'intakepulse-twilio',
+          twimlWebhook: '/twiml/voice',
+          wsEndpoint: '/ws',
+          health: '/health',
+          simulator: 'https://trantai2911-ai.github.io/intakepulse-twilio/'
+        })
+      );
+      return;
+    }
+
     if (req.method === 'GET' && url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, service: 'intakepulse-twilio', ticketsCount: tickets.size }));
@@ -22,8 +41,8 @@ export function startIntakePulseServer({ port = Number(process.env.PORT || 8787)
     }
 
     if (url.pathname === '/twiml/voice') {
-      const host = req.headers.host || `127.0.0.1:${server.address()?.port || port}`;
-      const wsTarget = publicWsUrl || process.env.PUBLIC_WS_URL || `wss://${host}/ws`;
+      const proxyHost = req.headers['x-forwarded-host'] || req.headers.host || `127.0.0.1:${server.address()?.port || port}`;
+      const wsTarget = publicWsUrl || process.env.PUBLIC_WS_URL || `wss://${String(proxyHost).split(',')[0].trim()}/ws`;
       const xml = generateConversationRelayTwiml({ wsUrl: wsTarget });
       res.writeHead(200, { 'content-type': 'text/xml; charset=utf-8' });
       res.end(xml);
@@ -71,16 +90,16 @@ export function startIntakePulseServer({ port = Number(process.env.PORT || 8787)
   });
 
   return new Promise((resolve) => {
-    server.listen(port, '127.0.0.1', () => {
-      resolve({ server, port: server.address().port, tickets });
+    server.listen(port, host, () => {
+      resolve({ server, port: server.address().port, host, tickets });
     });
   });
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
-  startIntakePulseServer().then(({ port }) => {
-    console.log(`IntakePulse ConversationRelay server listening on http://127.0.0.1:${port}`);
-    console.log(`TwiML webhook: POST http://127.0.0.1:${port}/twiml/voice`);
-    console.log(`WebSocket endpoint: ws://127.0.0.1:${port}/ws`);
+  startIntakePulseServer().then(({ port, host }) => {
+    console.log(`IntakePulse ConversationRelay server listening on http://${host}:${port}`);
+    console.log(`TwiML webhook: POST http://${host}:${port}/twiml/voice`);
+    console.log(`WebSocket endpoint: ws://${host}:${port}/ws`);
   });
 }
