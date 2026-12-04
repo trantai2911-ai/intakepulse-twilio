@@ -1,0 +1,22 @@
+{
+  "name": "intakepulse-twilio",
+  "version": "1.0.0",
+  "description": "IntakePulse Voice — Real-Time Twilio ConversationRelay Voice AI Legal & Ops Triage Agent for Twilio Voice AI Hackathon.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Tai Tran (@trantai2911)",
+  "scripts": {
+    "test": "node test/test-intakepulse.mjs",
+    "start": "node server/twilio-server.mjs"
+  },
+  "keywords": [
+    "twilio",
+    "conversation-relay",
+    "voice-ai",
+    "websocket",
+    "triage-agent"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
